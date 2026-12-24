@@ -1,0 +1,499 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anurudh Singh | Extreme Racing</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#050914;color:white;font-family:Arial,sans-serif;
+ overflow:hidden;
+}
+#game{
+ width:100vw;height:100vh;display:block;
+ background:#101b2b;
+}
+.hud{
+ position:fixed;top:15px;left:15px;right:15px;
+ display:flex;justify-content:space-between;
+ pointer-events:none;z-index:2;
+}
+.panel{
+ background:#071321d9;padding:12px 17px;
+ border:1px solid #00d9ff;border-radius:12px;
+ box-shadow:0 0 15px #00d9ff44;
+}
+.logo{font-size:19px;font-weight:900;color:#00e5ff}
+.small{font-size:12px;color:#aaa;margin-top:4px}
+#speed{font-size:27px;color:#fff;font-weight:bold}
+#nitroBar{
+ width:120px;height:9px;background:#333;
+ border-radius:10px;margin-top:7px;overflow:hidden;
+}
+#nitroFill{height:100%;width:100%;background:#00e5ff}
+.bottom{
+ position:fixed;bottom:18px;left:0;right:0;
+ display:flex;justify-content:space-between;
+ padding:0 20px;align-items:end;z-index:3;
+}
+.controls{display:flex;gap:12px}
+.ctrl{
+ width:65px;height:65px;border-radius:17px;
+ border:2px solid #00d9ff;background:#061a2cdd;
+ color:white;font-size:25px;font-weight:bold;
+ touch-action:none;
+}
+.ctrl:active{background:#00bde9;color:#001}
+#nitroBtn{
+ width:85px;height:85px;border-radius:50%;
+ background:linear-gradient(#00dfff,#0066ff);
+ color:white;font-weight:900;font-size:15px;
+ border:3px solid white;
+ box-shadow:0 0 20px #00cfff;
+ touch-action:none;
+}
+#menu{
+ position:fixed;inset:0;background:#030915ed;
+ display:flex;align-items:center;justify-content:center;
+ z-index:10;overflow:auto;padding:20px;
+}
+.menuBox{
+ width:min(650px,100%);text-align:center;
+ background:#101e32;border:1px solid #00d9ff;
+ border-radius:22px;padding:25px;
+ box-shadow:0 0 40px #00d9ff44;
+}
+h1{font-size:clamp(27px,6vw,48px);color:#00dfff}
+.sub{color:#aaa;margin:10px 0 20px}
+.cars{
+ display:grid;grid-template-columns:repeat(2,1fr);
+ gap:10px;margin:20px 0;
+}
+.car{
+ background:#071321;border:1px solid #34465d;
+ border-radius:12px;padding:14px;cursor:pointer;
+}
+.car.selected{border:2px solid #00e5ff;background:#12314a}
+.carIcon{font-size:38px}
+.car strong{display:block;margin:8px}
+.car small{color:#aaa}
+button{cursor:pointer}
+.start{
+ padding:15px 35px;border:0;border-radius:10px;
+ background:linear-gradient(90deg,#00e5ff,#006bff);
+ color:white;font-size:18px;font-weight:bold;
+}
+#result{margin:15px;color:#ffd34d;font-weight:bold}
+#pause{
+ position:fixed;top:105px;right:15px;z-index:4;
+ padding:10px 15px;border-radius:8px;
+ background:#071321;border:1px solid #00dfff;color:white;
+}
+@media(max-width:500px){
+ .panel{padding:8px 10px}
+ .logo{font-size:14px}
+ .ctrl{width:57px;height:57px}
+ .cars{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="hud">
+ <div class="panel">
+  <div class="logo">🏁 EXTREME X</div>
+  <div class="small">ANURUDH SINGH EDITION</div>
+ </div>
+
+ <div class="panel" style="text-align:right">
+  <div><span id="speed">0</span> <small>KM/H</small></div>
+  <div class="small">SCORE: <span id="score">0</span></div>
+  <div id="nitroBar"><div id="nitroFill"></div></div>
+  <div class="small">NITRO POWER</div>
+ </div>
+</div>
+
+<button id="pause" onclick="togglePause()">Ⅱ PAUSE</button>
+
+<div class="bottom">
+ <div class="controls">
+  <button class="ctrl" id="left">◀</button>
+  <button class="ctrl" id="right">▶</button>
+ </div>
+ <button id="nitroBtn">⚡<br>NITRO</button>
+ <div class="controls">
+  <button class="ctrl" id="brake">▼</button>
+  <button class="ctrl" id="gas">▲</button>
+ </div>
+</div>
+
+<div id="menu">
+ <div class="menuBox">
+  <h1>EXTREME RACING X</h1>
+  <p class="sub">THE ULTIMATE STREET RACING EXPERIENCE</p>
+  <h3>🚘 SELECT YOUR CAR</h3>
+
+  <div class="cars" id="cars"></div>
+
+  <div id="result">Choose your dream car!</div>
+  <button class="start" onclick="startGame()">START RACE 🏁</button>
+  <p class="small">Created by Anurudh Singh</p>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let W,H;
+function resize(){
+ W=canvas.width=innerWidth*devicePixelRatio;
+ H=canvas.height=innerHeight*devicePixelRatio;
+}
+resize();
+addEventListener("resize",resize);
+
+const carList=[
+ {name:"SUPRA GT",color:"#ff3030",power:90,emoji:"🏎️"},
+ {name:"BLUE HYPER",color:"#00aaff",power:95,emoji:"🚙"},
+ {name:"GOLDEN VIPER",color:"#ffcc00",power:100,emoji:"🏎️"},
+ {name:"GREEN BEAST",color:"#00e676",power:88,emoji:"🚗"},
+ {name:"PURPLE X",color:"#b56cff",power:92,emoji:"🏎️"},
+ {name:"WHITE PHANTOM",color:"#eeeeee",power:98,emoji:"🚘"}
+];
+
+let selected=0;
+let running=false,paused=false,gameOver=false;
+let speed=0,score=0,nitro=100;
+let playerX=0,roadPosition=0;
+let traffic=[];
+let particles=[];
+let lastTime=0;
+let keys={};
+let distance=0;
+
+const cars=document.getElementById("cars");
+
+carList.forEach((car,i)=>{
+ let div=document.createElement("div");
+ div.className="car"+(i===0?" selected":"");
+ div.innerHTML=`
+ <div class="carIcon">${car.emoji}</div>
+ <strong>${car.name}</strong>
+ <small>POWER ${car.power}%</small>
+ <div style="height:5px;background:#333;margin-top:8px;border-radius:5px">
+ <div style="width:${car.power}%;height:100%;background:#00e5ff"></div>
+ </div>`;
+ div.onclick=()=>{
+  selected=i;
+  document.querySelectorAll(".car").forEach(x=>x.classList.remove("selected"));
+  div.classList.add("selected");
+  document.getElementById("result").innerText=car.name+" SELECTED!";
+ };
+ cars.appendChild(div);
+});
+
+function startGame(){
+ document.getElementById("menu").style.display="none";
+ running=true;paused=false;gameOver=false;
+ speed=0;score=0;nitro=100;
+ playerX=0;roadPosition=0;traffic=[];particles=[];
+ distance=0;lastTime=0;
+}
+
+function togglePause(){
+ if(!running||gameOver)return;
+ paused=!paused;
+ document.getElementById("pause").innerText=paused?"▶ RESUME":"Ⅱ PAUSE";
+}
+
+function endGame(){
+ running=false;gameOver=true;
+ document.getElementById("menu").style.display="flex";
+ document.getElementById("result").innerText=
+ "🏁 RACE OVER! FINAL SCORE: "+Math.floor(score);
+ document.querySelector(".start").innerText="PLAY AGAIN 🔄";
+}
+
+function hold(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
+  el.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+hold("left","left");
+hold("right","right");
+hold("gas","gas");
+hold("brake","brake");
+hold("nitroBtn","nitro");
+
+addEventListener("keydown",e=>{
+ keys[({
+ ArrowLeft:"left",a:"left",
+ ArrowRight:"right",d:"right",
+ ArrowUp:"gas",w:"gas",
+ ArrowDown:"brake",s:"brake",
+ " ":"nitro"
+ })[e.key]||""] = true;
+ if(e.key==="Escape")togglePause();
+});
+addEventListener("keyup",e=>{
+ const k=({
+ ArrowLeft:"left",a:"left",
+ ArrowRight:"right",d:"right",
+ ArrowUp:"gas",w:"gas",
+ ArrowDown:"brake",s:"brake",
+ " ":"nitro"
+ })[e.key];
+ if(k)keys[k]=false;
+});
+
+// Perspective road
+function road(){
+ const horizon=H*.36;
+ const bottom=H;
+ const center=W/2;
+ const roadWidth=W*.72;
+ const curve=Math.sin(roadPosition*.0005)*W*.07;
+
+ ctx.fillStyle="#152a38";
+ ctx.fillRect(0,0,W,H);
+
+ // Sky
+ let sky=ctx.createLinearGradient(0,0,0,horizon);
+ sky.addColorStop(0,"#061127");
+ sky.addColorStop(1,"#287a9d");
+ ctx.fillStyle=sky;
+ ctx.fillRect(0,0,W,horizon);
+
+ // Sun
+ ctx.fillStyle="#ffcf77";
+ ctx.beginPath();
+ ctx.arc(W*.78,H*.19,H*.055,0,Math.PI*2);
+ ctx.fill();
+
+ // Mountains
+ ctx.fillStyle="#172c3a";
+ ctx.beginPath();
+ ctx.moveTo(0,horizon);
+ for(let x=0;x<=W;x+=W/8){
+  ctx.lineTo(x,horizon-H*.1-Math.sin(x*.01)*H*.06);
+ }
+ ctx.lineTo(W,horizon);ctx.fill();
+
+ // Ground
+ ctx.fillStyle="#23513c";
+ ctx.fillRect(0,horizon,W,H-horizon);
+
+ // Road edges
+ const topW=roadWidth*.08;
+ const bottomW=roadWidth;
+ const leftTop=center+curve-topW/2;
+ const rightTop=center+curve+topW/2;
+ const leftBottom=center+curve-bottomW/2;
+ const rightBottom=center+curve+bottomW/2;
+
+ ctx.fillStyle="#454c55";
+ ctx.beginPath();
+ ctx.moveTo(leftTop,horizon);
+ ctx.lineTo(rightTop,horizon);
+ ctx.lineTo(rightBottom,bottom);
+ ctx.lineTo(leftBottom,bottom);
+ ctx.fill();
+
+ // Red-white road borders
+ for(let i=0;i<16;i++){
+  let t=(i/16+(roadPosition*.0008)%1)%1;
+  let t2=t+.035;
+  for(let side of [-1,1]){
+   let x1=center+curve+side*(topW/2+(bottomW/2-topW/2)*t);
+   let x2=center+curve+side*(topW/2+(bottomW/2-topW/2)*Math.min(t2,1));
+   let y1=horizon+(bottom-horizon)*t;
+   let y2=horizon+(bottom-horizon)*Math.min(t2,1);
+   ctx.fillStyle=i%2?"#eee":"#e63232";
+   ctx.beginPath();
+   ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+   ctx.lineTo(x2+side*5,y2);ctx.lineTo(x1+side*5,y1);
+   ctx.fill();
+  }
+ }
+
+ // Lane markers
+ for(let i=0;i<14;i++){
+  let t=(i/14+(roadPosition*.0015)%1)%1;
+  let y=horizon+(bottom-horizon)*t;
+  let width=3+t*8;
+  let x=center+curve+(Math.floor(i/1)%1)*0;
+  for(let lane of [-1,0,1]){
+   let laneX=center+curve+lane*(topW/2+(bottomW/2-topW/2)*t)*.66;
+   ctx.fillStyle="#fff";
+   ctx.fillRect(laneX-width/2,y,width,2+t*13);
+  }
+ }
+}
+
+function drawCar(x,y,width,height,color,isPlayer=false){
+ ctx.save();
+ ctx.translate(x,y);
+
+ // Shadow
+ ctx.fillStyle="#0008";
+ ctx.beginPath();
+ ctx.ellipse(0,height*.45,width*.7,height*.18,0,0,Math.PI*2);
+ ctx.fill();
+
+ // Wheels
+ ctx.fillStyle="#080b10";
+ ctx.fillRect(-width*.53,-height*.18,width*.18,height*.65);
+ ctx.fillRect(width*.35,-height*.18,width*.18,height*.65);
+
+ // Car body
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.moveTo(-width*.42,height*.38);
+ ctx.lineTo(-width*.5,-height*.1);
+ ctx.lineTo(-width*.32,-height*.38);
+ ctx.lineTo(width*.32,-height*.38);
+ ctx.lineTo(width*.5,-height*.1);
+ ctx.lineTo(width*.42,height*.38);
+ ctx.closePath();
+ ctx.fill();
+
+ // Glass
+ ctx.fillStyle="#172b40";
+ ctx.beginPath();
+ ctx.moveTo(-width*.29,-height*.1);
+ ctx.lineTo(-width*.2,-height*.3);
+ ctx.lineTo(width*.2,-height*.3);
+ ctx.lineTo(width*.29,-height*.1);
+ ctx.fill();
+
+ // Lights
+ ctx.fillStyle=isPlayer?"#00eaff":"#ff2727";
+ ctx.fillRect(-width*.37,height*.23,width*.19,height*.07);
+ ctx.fillRect(width*.18,height*.23,width*.19,height*.07);
+
+ if(isPlayer){
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(-width*.12,-height*.4,width*.24,3);
+ }
+ ctx.restore();
+}
+
+function spawnTraffic(){
+ const lane=Math.floor(Math.random()*3)-1;
+ traffic.push({lane,depth:.02,color:["#ff3030","#ffd43b","#00d9ff","#eeeeee"][Math.floor(Math.random()*4)],passed:false});
+}
+
+function drawTraffic(){
+ traffic.forEach(car=>{
+  const t=car.depth;
+  const y=H*.36+(H*.64)*t;
+  const roadWidth=W*.72;
+  const x=W/2+Math.sin(roadPosition*.0005)*W*.07+
+    car.lane*roadWidth*(.08+.42*t);
+  const size=10+t*35;
+  drawCar(x,y,size,size*1.7,car.color);
+ });
+}
+
+function update(dt){
+ if(!running||paused)return;
+
+ const car=carList[selected];
+ const boosting=keys.nitro&&nitro>0;
+ const maxSpeed=boosting?car.power*3.1:car.power*2.2;
+
+ if(keys.gas)speed+=.15*dt;
+ else speed-=.045*dt;
+ if(keys.brake)speed-=.24*dt;
+ speed=Math.max(0,Math.min(maxSpeed,speed));
+
+ if(boosting){
+  nitro-=.35*dt;
+  for(let i=0;i<2;i++){
+   particles.push({
+    x:W/2+playerX*W*.28+(Math.random()-.5)*20,
+    y:H*.87,
+    life:1
+   });
+  }
+ }else nitro=Math.min(100,nitro+.09*dt);
+
+ if(keys.left)playerX-=.003*dt;
+ if(keys.right)playerX+=.003*dt;
+ playerX=Math.max(-.85,Math.min(.85,playerX));
+
+ roadPosition+=speed*dt;
+ distance+=speed*dt*.01;
+ score+=speed*dt*.015;
+
+ if(Math.random()<.015*dt*(speed>40?1:0))spawnTraffic();
+
+ traffic.forEach(car=>{
+  car.depth+=.00055*dt*(1+speed/70);
+  if(car.depth>.78&&!car.passed){
+   car.passed=true;
+   score+=100;
+  }
+
+  if(car.depth>.82&&Math.abs(car.lane-playerX)<.24){
+   endGame();
+  }
+ });
+
+ traffic=traffic.filter(c=>c.depth<1.1);
+
+ particles.forEach(p=>{p.y+=5*dt;p.life-=.035*dt});
+ particles=particles.filter(p=>p.life>0);
+
+ document.getElementById("speed").innerText=Math.floor(speed*3);
+ document.getElementById("score").innerText=Math.floor(score);
+ document.getElementById("nitroFill").style.width=nitro+"%";
+}
+
+function render(){
+ road();
+
+ // Traffic
+ drawTraffic();
+
+ // Nitro flames
+ particles.forEach(p=>{
+  ctx.fillStyle=`rgba(0,220,255,${p.life})`;
+  ctx.beginPath();ctx.arc(p.x,p.y,Math.random()*9+2,0,Math.PI*2);ctx.fill();
+ });
+
+ // Player car
+ const x=W/2+playerX*W*.28;
+ const y=H*.88;
+ const width=W*.105;
+ drawCar(x,y,width,width*1.65,carList[selected].color,true);
+
+ if(keys.nitro&&nitro>0){
+  ctx.fillStyle="#00dfff";
+  ctx.font="bold 20px Arial";
+  ctx.fillText("NITRO BOOST!",W/2-65,H*.53);
+ }
+}
+
+function loop(time){
+ const dt=Math.min((time-lastTime)/16.67||1,2);
+ lastTime=time;
+ update(dt);
+ render();
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
